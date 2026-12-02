@@ -110,7 +110,7 @@ class SetupUpgradeCommandTest extends TestCase
         $this->assertSame(0, $exit);
         $binary = realpath($this->root->path . '/' . self::BINARY);
         $this->assertSame(
-            'args:--root ' . $this->root->path . " upgrade --keep-generated\n",
+            'args:--root ' . $this->root->path . " --color never upgrade --keep-generated\n",
             $tester->getDisplay()
         );
         $this->assertSame("stderr line\n", $tester->getErrorOutput());
@@ -126,7 +126,19 @@ class SetupUpgradeCommandTest extends TestCase
             ['verbosity' => OutputInterface::VERBOSITY_VERBOSE, 'capture_stderr_separately' => true]
         );
 
-        $this->assertSame('args:--root ' . $this->root->path . " upgrade --explain\n", $tester->getDisplay());
+        $this->assertSame(
+            'args:--root ' . $this->root->path . " --color never upgrade --explain\n",
+            $tester->getDisplay()
+        );
+    }
+
+    public function testDecoratedOutputAsksSeUpdaterForColour(): void
+    {
+        $tester = new CommandTester($this->command(['bin/magento', 'setup:upgrade']));
+
+        $tester->execute(['--keep-generated' => true], ['decorated' => true, 'capture_stderr_separately' => true]);
+
+        $this->assertStringContainsString(' --color always upgrade --keep-generated', $tester->getDisplay());
     }
 
     public function testReturnsSeUpdaterExitCode(): void
@@ -161,7 +173,7 @@ class SetupUpgradeCommandTest extends TestCase
 
         $this->assertSame(0, $exit);
         $this->assertSame(
-            'guard:1 args:' . $this->root->path . "/bin/magento setup:upgrade --keep-generated\n",
+            'guard:1 args:' . $this->root->path . "/bin/magento setup:upgrade --keep-generated --no-ansi\n",
             $tester->getDisplay()
         );
     }

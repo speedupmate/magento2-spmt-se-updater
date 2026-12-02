@@ -120,6 +120,8 @@ class SetupUpgradeCommand extends Command
             if ($keepGenerated) {
                 $command[] = '--' . self::OPTION_KEEP_GENERATED;
             }
+            // The child writes to a pipe, so Magento cannot see the terminal; pass the decision on.
+            $command[] = $output->isDecorated() ? '--ansi' : '--no-ansi';
             return $this->runStreaming($command, [self::NATIVE_GUARD_ENV => '1'], $output);
         }
 
@@ -131,7 +133,15 @@ class SetupUpgradeCommand extends Command
             return Command::FAILURE;
         }
 
-        $command = [$binary, '--root', $this->root(), 'upgrade'];
+        // se-updater writes to our pipe, so it cannot detect the terminal itself.
+        $command = [
+            $binary,
+            '--root',
+            $this->root(),
+            '--color',
+            $output->isDecorated() ? 'always' : 'never',
+            'upgrade',
+        ];
         if ($keepGenerated) {
             $command[] = '--' . self::OPTION_KEEP_GENERATED;
         }
