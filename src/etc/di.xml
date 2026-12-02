@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!--
+        Registered through the CommandList rather than a command-loader preference: Symfony
+        resolves commands added to the application before asking the command loader, so this
+        replaces Magento's setup:upgrade without competing with other loader customisations.
+    -->
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="spmtSeUpdaterSetupUpgrade" xsi:type="object">Spmt\SeUpdater\Console\Command\SetupUpgradeCommand</item>
+            </argument>
+        </arguments>
+    </type>
+</config>
