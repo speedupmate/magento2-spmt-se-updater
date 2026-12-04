@@ -31,6 +31,9 @@ class SetupUpgradeCommand extends Command
      */
     public const NATIVE_GUARD_ENV = 'SE_UPDATER_NATIVE';
 
+    /** PHP binary se-updater uses for its scripts and native setup:upgrade. */
+    public const PHP_ENV = 'SE_UPDATER_PHP';
+
     private const OPTION_KEEP_GENERATED = 'keep-generated';
     private const OPTION_STANDARD = 'standard';
 
@@ -157,7 +160,26 @@ class SetupUpgradeCommand extends Command
             $command[] = 'always';
         }
 
-        return $this->runStreaming($command, [], $output);
+        return $this->runStreaming($command, $this->phpEnvironment(), $output);
+    }
+
+    /**
+     * se-updater runs PHP for its scripts and for native setup:upgrade; make that the PHP running
+     * this command, unless the caller chose one. Older binaries ignore the variable.
+     *
+     * @return array<string, string>
+     */
+    private function phpEnvironment(): array
+    {
+        $preset = $this->environment !== null
+            ? ($this->environment[self::PHP_ENV] ?? null)
+            : (getenv(self::PHP_ENV) ?: null);
+        if ($preset !== null && $preset !== '') {
+            return [];
+        }
+        $php = $this->phpBinary ?? PHP_BINARY;
+        // PHP_BINARY can be empty under some SAPIs.
+        return $php === '' ? [] : [self::PHP_ENV => $php];
     }
 
     /**

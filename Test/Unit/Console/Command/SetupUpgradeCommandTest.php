@@ -39,6 +39,15 @@ class SetupUpgradeCommandTest extends TestCase
         exit 0
         SH;
 
+    /**
+     * Fake se-updater that reports which PHP it was asked to use.
+     */
+    private const FAKE_BINARY_PHP_ENV = <<<'SH'
+        #!/bin/sh
+        echo "php:${SE_UPDATER_PHP:-unset}"
+        exit 0
+        SH;
+
     private ?TempRoot $root = null;
 
     protected function tearDown(): void
@@ -183,6 +192,44 @@ class SetupUpgradeCommandTest extends TestCase
         $this->assertStringNotContainsString('--skip-notice', $tester->getDisplay());
     }
 
+    public function testPassesItsOwnPhpBinaryToSeUpdater(): void
+    {
+        $command = $this->command(['bin/magento', 'setup:upgrade'], [], '/opt/php84/bin/php');
+        $this->root->executable(self::BINARY, self::FAKE_BINARY_PHP_ENV);
+        $tester = new CommandTester($command);
+
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        $this->assertSame("php:/opt/php84/bin/php\n", $tester->getDisplay());
+    }
+
+    public function testCallerChosenPhpIsKept(): void
+    {
+        $command = $this->command(
+            ['bin/magento', 'setup:upgrade'],
+            ['SE_UPDATER_PHP' => '/caller/php'],
+            '/opt/php84/bin/php'
+        );
+        $this->root->executable(self::BINARY, self::FAKE_BINARY_PHP_ENV);
+        $tester = new CommandTester($command);
+
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        // Not overridden by the companion; the child inherits the caller's environment.
+        $this->assertStringNotContainsString('/opt/php84/bin/php', $tester->getDisplay());
+    }
+
+    public function testEmptyPhpBinarySetsNothing(): void
+    {
+        $command = $this->command(['bin/magento', 'setup:upgrade'], [], '');
+        $this->root->executable(self::BINARY, self::FAKE_BINARY_PHP_ENV);
+        $tester = new CommandTester($command);
+
+        $tester->execute([], ['capture_stderr_separately' => true]);
+
+        $this->assertSame("php:unset\n", $tester->getDisplay());
+    }
+
     public function testReturnsSeUpdaterExitCode(): void
     {
         $this->root = new TempRoot(0755);
@@ -248,14 +295,14 @@ class SetupUpgradeCommandTest extends TestCase
      * @param string[] $argv
      * @param array<string, string> $environment
      */
-    private function command(array $argv, array $environment = []): SetupUpgradeCommand
+    private function command(array $argv, array $environment = [], ?string $phpBinary = null): SetupUpgradeCommand
     {
         $this->root ??= new TempRoot(0755);
         if (!is_file($this->root->path . '/' . self::BINARY)) {
             $this->root->executable(self::BINARY, self::FAKE_BINARY);
         }
 
-        return new SetupUpgradeCommand($this->locator(), $argv, $environment, $this->root->path);
+        return new SetupUpgradeCommand($this->locator(), $argv, $environment, $this->root->path, $phpBinary);
     }
 
     private function locator(): TrustedBinaryLocator

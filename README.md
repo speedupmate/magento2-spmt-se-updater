@@ -55,6 +55,8 @@ SE_UPDATER_NATIVE=1 bin/magento setup:upgrade    # Magento's own command, in-pro
 
 se-updater's output goes through this command's pipes, so the command decides for it: colours follow Symfony's decision for stdout (`--color always|never`), and when stderr is a terminal it asks for se-updater's one-line skip notice (`--skip-notice always`, only if the binary supports it). In CI and other non-terminal runs the notice is not printed.
 
+The command also sets `SE_UPDATER_PHP` to the PHP binary running `bin/magento` (unless you set it yourself), so se-updater's scripts and its native fallback use the same PHP as the shop.
+
 ## Tests
 
 ```bash
