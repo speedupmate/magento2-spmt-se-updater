@@ -148,6 +148,14 @@ class SetupUpgradeCommand extends Command
         if ($output->isVerbose()) {
             $command[] = '--explain';
         }
+        // se-updater's stderr is our pipe too, so its own terminal check for the skip notice is
+        // always false. Ask for the notice when our stderr is a terminal; otherwise omit the flag,
+        // which means no notice and also works with binaries that predate it.
+        $errorOutput = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
+        if ($errorOutput->isDecorated() && $this->supportsSkipNotice($binary)) {
+            $command[] = '--skip-notice';
+            $command[] = 'always';
+        }
 
         return $this->runStreaming($command, [], $output);
     }
@@ -175,6 +183,25 @@ class SetupUpgradeCommand extends Command
         );
 
         return $exitCode ?? Command::FAILURE;
+    }
+
+    /**
+     * Whether the binary knows --skip-notice (added after the first releases).
+     *
+     * @param string $binary
+     * @return bool
+     */
+    private function supportsSkipNotice(string $binary): bool
+    {
+        $process = new Process([$binary, 'upgrade', '--help'], $this->root());
+        $process->setTimeout(10);
+        try {
+            $process->run();
+        } catch (\Throwable) {
+            return false;
+        }
+
+        return $process->isSuccessful() && str_contains($process->getOutput(), '--skip-notice');
     }
 
     /**

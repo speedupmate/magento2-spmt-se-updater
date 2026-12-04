@@ -29,6 +29,16 @@ class SetupUpgradeCommandTest extends TestCase
         exit 0
         SH;
 
+    /**
+     * Fake se-updater that knows --skip-notice: lists it in `upgrade --help`.
+     */
+    private const FAKE_BINARY_WITH_SKIP_NOTICE = <<<'SH'
+        #!/bin/sh
+        case "$*" in *--help*) echo "      --skip-notice <SKIP_NOTICE>"; exit 0;; esac
+        echo "args:$*"
+        exit 0
+        SH;
+
     private ?TempRoot $root = null;
 
     protected function tearDown(): void
@@ -139,6 +149,38 @@ class SetupUpgradeCommandTest extends TestCase
         $tester->execute(['--keep-generated' => true], ['decorated' => true, 'capture_stderr_separately' => true]);
 
         $this->assertStringContainsString(' --color always upgrade --keep-generated', $tester->getDisplay());
+    }
+
+    public function testTerminalStderrAsksForSkipNoticeWhenBinarySupportsIt(): void
+    {
+        $tester = new CommandTester($this->command(['bin/magento', 'setup:upgrade']));
+        $this->root->executable(self::BINARY, self::FAKE_BINARY_WITH_SKIP_NOTICE);
+
+        $tester->execute(['--keep-generated' => true], ['decorated' => true, 'capture_stderr_separately' => true]);
+
+        $this->assertStringContainsString(
+            ' upgrade --keep-generated --skip-notice always',
+            $tester->getDisplay()
+        );
+    }
+
+    public function testOlderBinaryGetsNoSkipNoticeFlag(): void
+    {
+        $tester = new CommandTester($this->command(['bin/magento', 'setup:upgrade']));
+
+        $tester->execute(['--keep-generated' => true], ['decorated' => true, 'capture_stderr_separately' => true]);
+
+        $this->assertStringNotContainsString('--skip-notice', $tester->getDisplay());
+    }
+
+    public function testPipedStderrOmitsSkipNoticeFlag(): void
+    {
+        $tester = new CommandTester($this->command(['bin/magento', 'setup:upgrade']));
+        $this->root->executable(self::BINARY, self::FAKE_BINARY_WITH_SKIP_NOTICE);
+
+        $tester->execute(['--keep-generated' => true], ['capture_stderr_separately' => true]);
+
+        $this->assertStringNotContainsString('--skip-notice', $tester->getDisplay());
     }
 
     public function testReturnsSeUpdaterExitCode(): void
