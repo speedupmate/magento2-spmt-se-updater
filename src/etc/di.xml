@@ -9,7 +9,8 @@
     <type name="Magento\Framework\Console\CommandList">
         <arguments>
             <argument name="commands" xsi:type="array">
-                <item name="spmtSeUpdaterSetupUpgrade" xsi:type="object">Spmt\SeUpdater\Console\Command\SetupUpgradeCommand</item>
+                <item name="spmtSeUpdaterSetupUpgrade"
+                      xsi:type="object">Spmt\SeUpdater\Console\Command\SetupUpgradeCommand</item>
             </argument>
         </arguments>
     </type>

@@ -69,8 +69,9 @@ class TrustedBinaryLocatorTest extends TestCase
     {
         $this->root = new TempRoot(0755);
         $binary = $this->root->executable(self::DEV, "#!/bin/sh\n");
-        // The locator trusts root-owned binaries; as root (CI containers) give the file another owner.
-        if (posix_geteuid() === 0 && !@chown($binary, 4242424)) {
+        // The locator trusts root-owned binaries. As root (CI containers) the file would be owned by
+        // root, so give it a third owner: neither root nor the simulated current user 4242424.
+        if (posix_geteuid() === 0 && !@chown($binary, 4343434)) {
             $this->markTestSkipped('running as root and cannot give the binary another owner');
         }
 
