@@ -2,3 +2,8 @@
 /.phpunit.cache/
 /Test/_tmp/
 /bin/se-updater
+/bin/se-updater.tmp-*
+/bin/se-updater.stage-*
+/bin/se-updater.release-stamp
+/bin/*.tar.gz
+/sha256sums.txt

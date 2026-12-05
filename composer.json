@@ -4,11 +4,15 @@
     "type": "magento2-module",
     "license": "MIT",
     "require": {
+        "ext-curl": "*",
         "magento/framework": "*",
         "php": ">=8.1",
         "symfony/console": "^6.4 || ^7.4",
         "symfony/process": "^6.4 || ^7.4"
     },
+    "bin": [
+        "bin/install-se-updater.php"
+    ],
     "autoload": {
         "files": [
             "src/registration.php"

@@ -69,7 +69,13 @@ class TrustedBinaryLocator
         return $this->resolve()['reason'];
     }
 
+    // phpcs:disable Magento2.Functions.DiscouragedFunction -- Trust checks need the raw stat data
+    // (real path behind symlinks, owner, permission bits) that Magento's filesystem driver does
+    // not expose, and run before the binary is executed.
+
     /**
+     * Resolves the first trusted candidate once and caches the result.
+     *
      * @return array{path: ?string, reason: string}
      */
     private function resolve(): array
@@ -156,6 +162,8 @@ class TrustedBinaryLocator
     }
 
     /**
+     * The effective user id, or null without the posix extension.
+     *
      * @return int|null
      */
     private function currentUserId(): ?int
@@ -166,4 +174,5 @@ class TrustedBinaryLocator
 
         return function_exists('posix_geteuid') ? posix_geteuid() : null;
     }
+    // phpcs:enable Magento2.Functions.DiscouragedFunction
 }

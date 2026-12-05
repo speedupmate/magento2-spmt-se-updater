@@ -1,0 +1,139 @@
+name: Magento 2 se-updater companion
+
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  phpunit:
+    name: PHPUnit / PHP ${{ matrix.php-version }} / Symfony ${{ matrix.symfony-version }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php-version: '8.3'
+            symfony-version: '^6.4'
+            phpunit-version: '^10.5'
+          - php-version: '8.4'
+            symfony-version: '^6.4'
+            phpunit-version: '^10.5'
+          - php-version: '8.5'
+            symfony-version: '^7.4'
+            phpunit-version: '^12.0'
+
+    steps:
+      # checkout >= 7 is needed: this repository uses the SHA-256 object format.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run PHPUnit in official PHP image
+        run: |
+          docker run --rm \
+            -v "$PWD":/app \
+            -w /app \
+            "php:${{ matrix.php-version }}-cli-alpine" \
+            sh -lc '
+              set -e
+              apk add --no-cache ca-certificates curl git unzip
+              curl -fsSL https://getcomposer.org/installer -o composer-setup.php
+              expected_signature="$(curl -fsSL https://composer.github.io/installer.sig)"
+              actual_signature="$(php -r "echo hash_file('\''sha384'\'', '\''composer-setup.php'\'');")"
+              if [ "$expected_signature" != "$actual_signature" ]; then
+                echo "Invalid Composer installer signature"
+                rm composer-setup.php
+                exit 1
+              fi
+              php composer-setup.php --install-dir=/usr/local/bin --filename=composer --quiet
+              rm composer-setup.php
+              composer global require --no-interaction --no-progress \
+                "phpunit/phpunit:${{ matrix.phpunit-version }}" \
+                "symfony/console:${{ matrix.symfony-version }}" \
+                "symfony/process:${{ matrix.symfony-version }}"
+              export PATH="$(composer global config home --absolute)/vendor/bin:$PATH"
+              phpunit --configuration phpunit.xml.dist
+            '
+
+  installer-smoke:
+    name: Installer / latest Linux x64 release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify installer runtime
+        run: |
+          set -euo pipefail
+          php --version
+          php -r 'exit(extension_loaded("curl") ? 0 : 1);'
+
+      - name: Download latest se-updater release
+        env:
+          INSTALL_DIR: ${{ runner.temp }}/se-updater
+          # Runners share IP addresses, and so the API rate limit for requests without a token.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          php bin/install-se-updater.php \
+            --platform linux-x64 \
+            --install-dir "$INSTALL_DIR"
+          test -x "$INSTALL_DIR/se-updater"
+          test -s "$INSTALL_DIR/se-updater.release-stamp"
+          "$INSTALL_DIR/se-updater" --version
+
+      - name: Downloaded binary refuses a directory that is not a Magento root
+        env:
+          INSTALL_DIR: ${{ runner.temp }}/se-updater
+        run: |
+          set -euo pipefail
+          smoke_root="$RUNNER_TEMP/not-magento"
+          mkdir -p "$smoke_root"
+          if "$INSTALL_DIR/se-updater" --root "$smoke_root" upgrade --dry-run; then
+            echo "expected a 'not a Magento root' failure" >&2
+            exit 1
+          fi
+          test ! -e "$smoke_root/var"
+
+  magento-coding-standard:
+    name: Magento Coding Standard
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run Magento Coding Standard in official PHP image
+        run: |
+          docker run --rm \
+            -v "$PWD":/app \
+            -w /app \
+            php:8.4-cli-alpine \
+            sh -lc '
+              set -e
+              apk add --no-cache ca-certificates curl git unzip
+              curl -fsSL https://getcomposer.org/installer -o composer-setup.php
+              expected_signature="$(curl -fsSL https://composer.github.io/installer.sig)"
+              actual_signature="$(php -r "echo hash_file('\''sha384'\'', '\''composer-setup.php'\'');")"
+              if [ "$expected_signature" != "$actual_signature" ]; then
+                echo "Invalid Composer installer signature"
+                rm composer-setup.php
+                exit 1
+              fi
+              php composer-setup.php --install-dir=/usr/local/bin --filename=composer --quiet
+              rm composer-setup.php
+              composer global config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+              composer global require --no-interaction --no-progress \
+                "dealerdirect/phpcodesniffer-composer-installer:^1.0" \
+                "magento/magento-coding-standard:*"
+              export PATH="$(composer global config home --absolute)/vendor/bin:$PATH"
+              phpcs --standard=Magento2 --extensions=php,xml src
+            '

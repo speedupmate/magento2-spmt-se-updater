@@ -52,12 +52,15 @@ class SetupUpgradeCommand extends Command
         '-h', '--help',
     ];
 
+    /**
+     * @var bool|null Cached result of isEnabled()
+     */
     private ?bool $enabled = null;
 
     /**
      * @param TrustedBinaryLocator $binaryLocator
      * @param string[]|null $argv Command line; defaults to $_SERVER['argv']
-     * @param array<string, string>|null $environment Defaults to the process environment
+     * @param array|null $environment Environment (name => value); defaults to the process environment
      * @param string|null $magentoRoot Defaults to BP
      * @param string|null $phpBinary Defaults to PHP_BINARY
      */
@@ -95,8 +98,9 @@ class SetupUpgradeCommand extends Command
     }
 
     /**
-     * Symfony only registers enabled commands, so returning false hands setup:upgrade back to
-     * Magento's own command.
+     * Hand setup:upgrade back to Magento when se-updater cannot run it.
+     *
+     * Symfony only registers enabled commands, so returning false leaves Magento's own command.
      *
      * @return bool
      */
@@ -164,8 +168,10 @@ class SetupUpgradeCommand extends Command
     }
 
     /**
-     * se-updater runs PHP for its scripts and for native setup:upgrade; make that the PHP running
-     * this command, unless the caller chose one. Older binaries ignore the variable.
+     * Environment that points se-updater at the PHP running this command.
+     *
+     * The se-updater binary runs PHP for its scripts and for native setup:upgrade. The caller's own
+     * SE_UPDATER_PHP wins; older binaries ignore the variable.
      *
      * @return array<string, string>
      */
@@ -173,6 +179,7 @@ class SetupUpgradeCommand extends Command
     {
         $preset = $this->environment !== null
             ? ($this->environment[self::PHP_ENV] ?? null)
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- Real environment unless one is injected.
             : (getenv(self::PHP_ENV) ?: null);
         if ($preset !== null && $preset !== '') {
             return [];
@@ -186,7 +193,7 @@ class SetupUpgradeCommand extends Command
      * Runs a child process, streams its output unchanged and returns its exit code.
      *
      * @param string[] $command
-     * @param array<string, string> $extraEnvironment
+     * @param array $extraEnvironment Variables (name => value) added to the child's environment
      * @param OutputInterface $output
      * @return int
      */
@@ -227,22 +234,28 @@ class SetupUpgradeCommand extends Command
     }
 
     /**
+     * Whether se-updater's native fallback is running this process (loop guard).
+     *
      * @return bool
      */
     private function nativeGuardSet(): bool
     {
         $value = $this->environment !== null
             ? ($this->environment[self::NATIVE_GUARD_ENV] ?? null)
+            // phpcs:ignore Magento2.Functions.DiscouragedFunction -- Real environment unless one is injected.
             : (getenv(self::NATIVE_GUARD_ENV) ?: null);
 
         return $value !== null && $value !== '' && $value !== '0';
     }
 
     /**
+     * Whether the command line uses only options se-updater maps.
+     *
      * @return bool
      */
     private function onlySupportedOptions(): bool
     {
+        // phpcs:ignore Magento2.Security.Superglobal -- bin/magento's argv; isEnabled() runs before input parsing.
         $argv = $this->argv ?? ($_SERVER['argv'] ?? []);
         foreach (array_slice($argv, 1) as $token) {
             $token = (string)$token;
@@ -261,6 +274,8 @@ class SetupUpgradeCommand extends Command
     }
 
     /**
+     * The Magento root without a trailing slash.
+     *
      * @return string
      */
     private function root(): string
