@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Spmt\SeUpdater\Test\Unit\Console\Command;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Spmt\SeUpdater\Binary\TrustedBinaryLocator;
 use Spmt\SeUpdater\Console\Command\SetupUpgradeCommand;
@@ -86,9 +87,7 @@ class SetupUpgradeCommandTest extends TestCase
         $this->assertFalse($command->isEnabled());
     }
 
-    /**
-     * @dataProvider unmappedOptions
-     */
+    #[DataProvider('unmappedOptions')]
     public function testDisabledForOptionsOnlyMagentoImplements(string $option): void
     {
         $this->assertFalse($this->command(['bin/magento', 'setup:upgrade', $option])->isEnabled());
@@ -106,9 +105,7 @@ class SetupUpgradeCommandTest extends TestCase
         ];
     }
 
-    /**
-     * @dataProvider supportedOptions
-     */
+    #[DataProvider('supportedOptions')]
     public function testEnabledForSupportedOptions(string $option): void
     {
         $this->assertTrue($this->command(['bin/magento', 'setup:upgrade', $option])->isEnabled());
